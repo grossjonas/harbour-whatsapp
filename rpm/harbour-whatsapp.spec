@@ -1,5 +1,5 @@
 Name:           harbour-whatsapp
-Version:        1.2.0
+Version:        1.2.1
 Release:        1
 Summary:        WhatsApp for Sailfish OS
 License:        MIT
@@ -12,7 +12,7 @@ Requires:       qt5-qtwebview
 Requires:       nemo-qml-plugin-dbus-qt5
 Requires:       nemo-qml-plugin-notifications-qt5
 Requires:       qt5-qtlabs-settings
-Requires:       python3
+Requires:       python3-base
 Requires:       python3-dbus
 Requires:       systemd
 
@@ -70,6 +70,11 @@ systemctl --user disable harbour-whatsapp-daemon.service 2>/dev/null || true
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.2.1-1
+- Fix unsatisfiable dependency: `Requires: python3` -> `python3-base`
+  (Sailfish OS ships no package named `python3`; cf. upstream issue #3)
+- Update dependency references in README, install.sh and release notes
+
 * Mon Sep 14 2026 maxytmaxyt <maxytmaxyt@users.noreply.github.com> - 1.2.0-1
 - App icon: native harbour-style icon in 86/108/128/172 px
 - Privacy screen: hides content when app goes to background

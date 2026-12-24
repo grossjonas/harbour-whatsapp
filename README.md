@@ -42,7 +42,7 @@ Wraps [WhatsApp Web](https://web.whatsapp.com) in a proper **Silica UI** with co
 - `qt5-qtwebview` installed on the device
 - `nemo-qml-plugin-dbus-qt5`
 - `nemo-qml-plugin-notifications-qt5`
-- `python3` + `python3-dbus` (for the notification daemon)
+- `python3-base` + `python3-dbus` (for the notification daemon)
 - Internet connection
 - A WhatsApp account (QR code scan on first launch)
 

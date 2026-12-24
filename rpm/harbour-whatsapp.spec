@@ -1,5 +1,5 @@
 Name:           harbour-whatsapp
-Version:        1.2.1
+Version:        1.2.2
 Release:        1
 Summary:        WhatsApp for Sailfish OS
 License:        MIT
@@ -11,7 +11,7 @@ Requires:       sailfishsilica-qt5 >= 0.10.9
 Requires:       qt5-qtwebview
 Requires:       nemo-qml-plugin-dbus-qt5
 Requires:       nemo-qml-plugin-notifications-qt5
-Requires:       qt5-qtlabs-settings
+Requires:       qt5-qtdeclarative-import-settings
 Requires:       python3-base
 Requires:       python3-dbus
 Requires:       systemd
@@ -70,6 +70,11 @@ systemctl --user disable harbour-whatsapp-daemon.service 2>/dev/null || true
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.2.2-1
+- Fix second unsatisfiable dependency: `Requires: qt5-qtlabs-settings` ->
+  `qt5-qtdeclarative-import-settings` (provides Qt.labs.settings on SFOS;
+  upstream name only exists on other distros)
+
 * Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.2.1-1
 - Fix unsatisfiable dependency: `Requires: python3` -> `python3-base`
   (Sailfish OS ships no package named `python3`; cf. upstream issue #3)

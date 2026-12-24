@@ -1,6 +1,5 @@
 import QtQuick 2.6
 import Sailfish.Silica 1.0
-import QtWebView 1.1
 import org.nemomobile.notifications 1.0
 import Qt.labs.settings 1.0
 import "pages"

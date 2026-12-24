@@ -3,15 +3,12 @@
 #endif
 
 #include <sailfishapp.h>
-#include <QtWebView/QtWebView>
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QGuiApplication>
 
 int main(int argc, char *argv[])
 {
-    QtWebView::initialize();
-
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     app->setApplicationName("harbour-whatsapp");
     app->setApplicationVersion("1.1.0");

@@ -1,10 +1,10 @@
 import QtQuick 2.6
 import Sailfish.Silica 1.0
-import QtWebView 1.1
+import Sailfish.WebView 1.0
 import Nemo.DBus 2.0
 import Nemo.Notifications 1.0
 
-Page {
+WebViewPage {
     id: page
     allowedOrientations: Orientation.All
 
@@ -88,42 +88,6 @@ Page {
         waNotification.publish()
     }
 
-    function readUnreadChats() {
-        webView.runJavaScript(
-            '(function() {' +
-            '  var results = [];' +
-            '  var items = document.querySelectorAll(' +
-            '    "[data-testid=\'cell-frame-container\']");' +
-            '  for (var i = 0; i < items.length && results.length < 5; i++) {' +
-            '    var badge = items[i].querySelector(' +
-            '      "[data-testid=\'icon-unread-count\'], ' +
-            '       [aria-label*=\'unread\'], ' +
-            '       .unread-count, ._3P3VE");' +
-            '    if (!badge) continue;' +
-            '    var nameEl = items[i].querySelector(' +
-            '      "[data-testid=\'cell-frame-title\'], ' +
-            '       .DgN7A span, ._21S-L span");' +
-            '    var name = nameEl ? nameEl.innerText.trim() : "";' +
-            '    var cnt = parseInt(badge.innerText) || 1;' +
-            '    if (name) results.push({name: name, count: cnt});' +
-            '  }' +
-            '  return JSON.stringify(results);' +
-            '})()',
-            function(result) {
-                try {
-                    if (result && result !== "null") {
-                        var chats = JSON.parse(result)
-                        if (chats && chats.length > 0) {
-                            unreadChats = chats
-                            // Forward to daemon with chat names for richer notifications
-                            daemonDbus.call('UpdateUnreadWithChats',
-                                [appWindow.unreadCount, JSON.stringify(chats)])
-                        }
-                    }
-                } catch(e) {}
-            }
-        )
-    }
 
     // ── App lifecycle ──────────────────────────────────────────────
     Connections {
@@ -141,9 +105,9 @@ Page {
                 daemonDbus.call('SetAppActive', [false])
             }
         }
-        // Inject font size whenever setting changes
+        // Apply font size whenever setting changes
         onFontSizeChanged: {
-            if (webReady) injectFontSize()
+            applyFontSize()
         }
     }
 
@@ -290,6 +254,8 @@ Page {
                     onClicked: {
                         hasError  = false
                         isLoading = true
+                        webView.stop()
+                        webView.url = "about:blank"
                         webView.url = whatsappUrl
                     }
                 }
@@ -300,114 +266,118 @@ Page {
     // ── Notification delay timer (waits for DOM chat-name read) ──────
     Timer {
         id: notifyTimer
-        interval: 600
+        interval: 1500
         repeat:   false
         property int pendingUnread: 0
         property int pendingPrev:   0
         onTriggered: sendNotification(pendingUnread, pendingPrev)
     }
 
-    // ── WebView ────────────────────────────────────────────────────
+    // ── Error watchdog (Sailfish.WebView has no load-failed signal) ────
+    Timer {
+        id: errorTimeout
+        interval: 20000
+        onTriggered: {
+            if (isLoading && !webReady) {
+                hasError = true
+                errorText = ""
+            }
+        }
+    }
+
+    // ── WebView (native Sailfish.WebView / Gecko) ──────────────────────
     WebView {
         id: webView
         anchors.fill: parent
-        settings.javaScriptEnabled:   true
-        settings.localStorageEnabled: true
         url: whatsappUrl
+        httpUserAgent: userAgent
+        // Pause rendering while the app is in the background; the daemon
+        // keeps notifications working independently of this view.
+        active: appWindow.applicationActive
 
-        onLoadingChanged: {
-            switch (loadRequest.status) {
-            case WebView.LoadStartedStatus:
-                isLoading = true
-                hasError  = false
-                break
-            case WebView.LoadSucceededStatus:
-                isLoading = false
-                hasError  = false
-                webReady  = true
-                injectTweaks()
-                injectFontSize()
-                break
-            case WebView.LoadFailedStatus:
-                isLoading = false
-                hasError  = true
-                errorText = loadRequest.errorString
-                break
+        // NOTE: WebView.qml defines its own onLoadingChanged/onRecvAsyncMessage
+        // handlers internally (selection, pickers, crash recovery), so all our
+        // hooks go through Connections instead of overriding them.
+        Connections {
+            target: webView
+
+            onLoadingChanged: {
+                if (webView.loading) {
+                    isLoading = true
+                    hasError  = false
+                    errorTimeout.restart()
+                } else if (!webView.domContentLoaded) {
+                    // Finished loading without DOM ready → offline / DNS failure
+                    isLoading = false
+                    if (!webReady) {
+                        hasError = true
+                        errorText = ""
+                    }
+                }
+            }
+
+            onDomContentLoadedChanged: {
+                if (webView.domContentLoaded) {
+                    isLoading = false
+                    hasError  = false
+                    webReady  = true
+                    errorTimeout.stop()
+                    startFrameScript()
+                    applyFontSize()
+                }
+            }
+
+            onTitleChanged: {
+                handleTitle(webView.title)
+            }
+
+            onRecvAsyncMessage: {
+                if (message === "wa:unreadChats" && appWindow.unreadCount > 0) {
+                    try {
+                        var chats = JSON.parse(data)
+                        if (chats && chats.length > 0) {
+                            unreadChats = chats
+                            // Forward to daemon for richer notification bodies
+                            daemonDbus.call('UpdateUnreadWithChats',
+                                [appWindow.unreadCount, JSON.stringify(chats)])
+                        }
+                    } catch (e) {}
+                }
             }
         }
+    }
 
-        onTitleChanged: {
-            appWindow.pageTitle = title
-            var match     = title.match(/^\((\d+)\)/)
-            var newCount  = match ? parseInt(match[1]) : 0
-            var prevCount = appWindow.unreadCount
-            appWindow.unreadCount = newCount
-            daemonDbus.call('UpdateUnreadCount', [newCount])
-            if (!appWindow.applicationActive && newCount > prevCount) {
-                // Read chat names from DOM before showing notification
-                readUnreadChats()
-                // Small delay to let the JS call complete, then notify
-                notifyTimer.pendingUnread = newCount
-                notifyTimer.pendingPrev   = prevCount
-                notifyTimer.restart()
-            } else if (newCount === 0) {
-                unreadChats = []
-            }
-        }
+    // ── Frame script / engine messaging helpers ─────────────────────────
+    property bool _frameScriptLoaded: false
 
-        function injectTweaks() {
-            // 1. Android Chrome User-Agent
-            runJavaScript(
-                'Object.defineProperty(navigator,"userAgent",{get:function(){return "'
-                + userAgent + '";}});'
-            )
-            // 2. Disable web Notification API (we handle it natively)
-            runJavaScript('window.Notification=undefined;')
-            // 3. Mobile viewport
-            runJavaScript(
-                'var m=document.querySelector("meta[name=viewport]");'
-                + 'if(!m){m=document.createElement("meta");m.name="viewport";document.head.appendChild(m);}'
-                + 'm.content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no";'
-                + 'document.body.style.overscrollBehavior="none";'
-            )
-            // 4. Hide WA "use on phone" / download-app banners
-            runJavaScript(
-                '(function(){'
-                + 'var s=document.createElement("style");'
-                + 's.textContent="'
-                + '[data-testid=\\"intro-md-beta-logo-dark\\"],'
-                + '[data-testid=\\"intro-md-beta-logo-light\\"],'
-                + '.landing-wrapper .landing-main{display:none!important;}'
-                + '.app-wrapper-web{padding-bottom:0!important;}";'
-                + 'document.head.appendChild(s);'
-                + '})()'
-            )
-            // 5. Larger touch targets for Sailfish finger size
-            runJavaScript(
-                '(function(){'
-                + 'var s=document.createElement("style");'
-                + 's.textContent="'
-                + '*{-webkit-tap-highlight-color:rgba(37,211,102,0.2)!important;}'
-                + '[data-testid]{min-height:48px;}";'
-                + 'document.head.appendChild(s);'
-                + '})()'
-            )
-            // 6. Smooth scrolling everywhere
-            runJavaScript(
-                '(function(){'
-                + 'var s=document.createElement("style");'
-                + 's.textContent="html{scroll-behavior:smooth;}'
-                + '*{-webkit-overflow-scrolling:touch;}";'
-                + 'document.head.appendChild(s);'
-                + '})()'
-            )
-        }
+    function startFrameScript() {
+        if (_frameScriptLoaded) return
+        _frameScriptLoaded = true
+        webView.loadFrameScript(Qt.resolvedUrl("wa-framescript.js"))
+        webView.addMessageListener("wa:unreadChats")
+    }
 
-        function injectFontSize() {
-            var zoom = appWindow.fontSize / 16.0
-            runJavaScript(
-                'document.documentElement.style.fontSize="' + appWindow.fontSize + 'px";'
-            )
+    function applyFontSize() {
+        if (!webReady) return
+        // Engine-level text zoom — same channel the Sailfish browser uses
+        webView.sendAsyncMessage("embedui:textZoom",
+                                 { "zoom": appWindow.fontSize / 16.0 })
+    }
+
+    function handleTitle(newTitle) {
+        appWindow.pageTitle = newTitle
+        var match     = newTitle.match(/^\((\d+)\)/)
+        var newCount  = match ? parseInt(match[1]) : 0
+        var prevCount = appWindow.unreadCount
+        appWindow.unreadCount = newCount
+        daemonDbus.call('UpdateUnreadCount', [newCount])
+        if (!appWindow.applicationActive && newCount > prevCount) {
+            // Small delay so the frame script can deliver chat names first
+            notifyTimer.pendingUnread = newCount
+            notifyTimer.pendingPrev   = prevCount
+            notifyTimer.restart()
+        } else if (newCount === 0) {
+            unreadChats = []
         }
     }
 

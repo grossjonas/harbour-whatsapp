@@ -82,7 +82,7 @@ DEPS=(
     "qt5-qtwebview"
     "nemo-qml-plugin-dbus-qt5"
     "nemo-qml-plugin-notifications-qt5"
-    "python3"
+    "python3-base"
     "python3-dbus"
 )
 

@@ -2,7 +2,7 @@ TARGET = harbour-whatsapp
 
 CONFIG += sailfishapp sailfishapp_no_deploy_qml
 
-QT += webview dbus
+QT += dbus
 
 SOURCES += src/harbour-whatsapp.cpp
 

@@ -95,7 +95,7 @@ jobs:
           Öffne das Terminal auf deinem Sailfish-Gerät und führe folgendes aus:
 
           \`\`\`bash
-          pkcon install qt5-qtwebview nemo-qml-plugin-dbus-qt5 nemo-qml-plugin-notifications-qt5 python3-base python3-dbus
+          pkcon install nemo-qml-plugin-dbus-qt5 nemo-qml-plugin-notifications-qt5 python3-base python3-dbus
           \`\`\`
 
           > **Tipp:** Die meisten dieser Pakete sind auf aktuellen Sailfish-Versionen bereits vorinstalliert.

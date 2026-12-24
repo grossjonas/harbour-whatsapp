@@ -1,5 +1,5 @@
 Name:           harbour-whatsapp
-Version:        1.2.1
+Version:        1.3.0
 Release:        1
 Summary:        WhatsApp for Sailfish OS
 License:        MIT
@@ -8,10 +8,9 @@ Source0:        %{name}-%{version}.tar.bz2
 
 BuildArch:      noarch
 Requires:       sailfishsilica-qt5 >= 0.10.9
-Requires:       qt5-qtwebview
 Requires:       nemo-qml-plugin-dbus-qt5
 Requires:       nemo-qml-plugin-notifications-qt5
-Requires:       qt5-qtlabs-settings
+Requires:       qt5-qtdeclarative-import-settings
 Requires:       python3-base
 Requires:       python3-dbus
 Requires:       systemd
@@ -70,6 +69,21 @@ systemctl --user disable harbour-whatsapp-daemon.service 2>/dev/null || true
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.3.0-1
+- Port WebView from QtWebView (not available on Sailfish OS) to the native
+  Sailfish.WebView module (Gecko) — removes the unsatisfiable
+  `Requires: qt5-qtwebview`
+- User-Agent spoofing now via the view's httpUserAgent property
+- Chat names in notifications and UI tweaks now handled by an embedded
+  frame script (wa-framescript.js) via sendAsyncMessage/recvAsyncMessage
+- Font size setting now maps to engine-level textZoom (embedui:textZoom)
+- Page type changed to WebViewPage for correct view activation
+
+* Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.2.2-1
+- Fix second unsatisfiable dependency: `Requires: qt5-qtlabs-settings` ->
+  `qt5-qtdeclarative-import-settings` (provides Qt.labs.settings on SFOS;
+  upstream name only exists on other distros)
+
 * Wed Dec 24 2026 grossjonas <grossjonas@users.noreply.github.com> - 1.2.1-1
 - Fix unsatisfiable dependency: `Requires: python3` -> `python3-base`
   (Sailfish OS ships no package named `python3`; cf. upstream issue #3)
